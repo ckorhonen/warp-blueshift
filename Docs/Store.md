@@ -2,7 +2,7 @@
 
 **Jump into a tunnel of light**
 
-Stars stretch around a dark opening. A bright pulse at its center pulls you into a fast, swirling blue tunnel. Replay the jump at any time or stay in the tunnel for as long as you like.
+A quiet field of stars stretches into blue-white trails. A pulse of light opens into a swirling blue tunnel. Replay the jump at any time or stay in the tunnel for as long as you like.
 
 Each frame is drawn live on your device. On Apple TV, press the center of the remote to choose a preset or fine-tune speed, light and color. Start a sleep timer for a quiet wind-down. On Mac, use full screen for an uninterrupted view, or pause and save a frame as a PNG.
 
