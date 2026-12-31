@@ -105,8 +105,8 @@ struct Cockpit: View {
                 }
                 Divider().overlay(.white.opacity(0.14)).padding(.vertical, 22).padding(.horizontal, 14)
                 HStack(spacing: 12) {
-                    Image(systemName: "arrow.left.and.right")
-                    Text("Adjust")
+                    Image(systemName: selected == .replay ? "circle.circle" : "arrow.left.and.right")
+                    Text(selected == .replay ? "Select" : "Adjust")
                     Spacer()
                     Image(systemName: "playpause.fill")
                     Text(session.paused ? "Resume" : "Pause")
@@ -135,26 +135,26 @@ struct Cockpit: View {
 
     }
 
-    func row(_ item: Control) -> some View {
+    @ViewBuilder func row(_ item: Control) -> some View {
         let focused = selected == item
-        return Button { session.adjust(item, by: 1) } label: {
+        let button = Button { session.activate(item) } label: {
             HStack(spacing: 16) {
                 Image(systemName: item.icon)
                     .frame(width: 38).foregroundStyle(focused ? ink : ice)
                 Text(item.rawValue)
                 Spacer(minLength: 2)
-                if focused { Image(systemName: "chevron.left").font(.system(size: 20, weight: .bold)) }
+                if focused && item != .replay { Image(systemName: "chevron.left").font(.system(size: 20, weight: .bold)) }
                 if item == .color {
                     Circle().fill(colors[session.look.color]).frame(width: 17, height: 17)
                         .overlay(Circle().stroke(.gray.opacity(0.45), lineWidth: 1))
                 }
                 Text(session.value(item)).monospacedDigit()
                     .foregroundStyle(focused ? ink : Color.white.opacity(0.8))
-                if focused { Image(systemName: "chevron.right").font(.system(size: 20, weight: .bold)) }
+                if focused && item != .replay { Image(systemName: "chevron.right").font(.system(size: 20, weight: .bold)) }
             }
             .lineLimit(1).minimumScaleFactor(0.84)
             .font(.system(size: 30, weight: focused ? .semibold : .medium))
-            .padding(.horizontal, 21).frame(height: 74)
+            .padding(.horizontal, 21).frame(height: 66)
             .foregroundStyle(focused ? ink : Color.white)
             .background(focused ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 22))
             .contentShape(Rectangle())
@@ -168,16 +168,22 @@ struct Cockpit: View {
             switch direction {
             case .up: selected = all[max(0, i - 1)]
             case .down: selected = all[min(all.count - 1, i + 1)]
-            case .left: session.adjust(item, by: -1)
-            case .right: session.adjust(item, by: 1)
+            case .left:
+                if item != .replay { session.adjust(item, by: -1) }
+            case .right:
+                if item != .replay { session.adjust(item, by: 1) }
             default: break
             }
         }
         .accessibilityIdentifier(item.rawValue)
         .accessibilityLabel(item.rawValue)
         .accessibilityValue(session.value(item))
-        .accessibilityAdjustableAction { direction in
-            session.adjust(item, by: direction == .increment ? 1 : -1)
+        if item == .replay {
+            button
+        } else {
+            button.accessibilityAdjustableAction { direction in
+                session.adjust(item, by: direction == .increment ? 1 : -1)
+            }
         }
     }
 }

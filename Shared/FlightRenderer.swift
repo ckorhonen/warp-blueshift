@@ -188,6 +188,19 @@ public final class FlightRenderer: NSObject, MTKViewDelegate {
         }
     }
 
+    /// Restarts the entry sequence from its first frame and resumes playback.
+    /// This is transient and leaves the saved look unchanged.
+    public func replay() {
+        flightTime = 0
+        active = true
+        paused = false
+        targetBrightness = userBrightness
+        lastDrawTime = CACurrentMediaTime()
+        guard let view else { return }
+        view.enableSetNeedsDisplay = false
+        view.isPaused = false
+    }
+
     public func draw(in view: MTKView) {
         guard let drawable = view.currentDrawable,
               let descriptor = view.currentRenderPassDescriptor,

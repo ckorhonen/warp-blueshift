@@ -7,7 +7,7 @@ struct ViewerApp: App {
     var body: some Scene {
         Window("Blueshift", id: "viewer") {
             ViewerRootView(model: model)
-                .frame(minWidth: 720, minHeight: 420)
+                .frame(minWidth: 780, minHeight: 420)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
@@ -31,6 +31,11 @@ private struct ViewerCommands: Commands {
                 model.togglePause()
             }
             .keyboardShortcut(.space, modifiers: [])
+
+            Button("Replay Jump") {
+                model.replay()
+            }
+            .keyboardShortcut("r", modifiers: [])
 
             Divider()
 

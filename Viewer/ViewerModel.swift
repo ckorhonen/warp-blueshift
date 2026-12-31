@@ -31,7 +31,7 @@ final class ViewerModel: ObservableObject {
     }
 
     @Published private(set) var isPaused = false
-    @Published private(set) var controlsVisible = true
+    @Published private(set) var controlsVisible = false
     @Published private(set) var isFullScreen = false
     @Published private(set) var rendererError: String?
     @Published private(set) var exportMessage: String?
@@ -102,6 +102,13 @@ final class ViewerModel: ObservableObject {
         isPaused.toggle()
         renderer?.setPaused(isPaused)
         showControlsTemporarily()
+    }
+
+    /// Restarts the entry sequence without changing the saved viewer settings.
+    func replay() {
+        isPaused = false
+        renderer?.replay()
+        hideControls()
     }
 
     func toggleControls() {
