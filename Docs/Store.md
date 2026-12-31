@@ -2,7 +2,7 @@
 
 **Fly through blue starlight**
 
-Race through blue starlight. Small points gather near the center, then stretch into brilliant trails as they pass on either side. Set the exposure to freeze the stars into short dashes or stretch them into long trails of light.
+Watch a ring of blue sparks stretch into icy streaks. A much slower current of blue vapor turns behind the light. Set the exposure to freeze the stars into short dashes or stretch them into long trails of light.
 
 Each frame is drawn live on your device. On Apple TV, press the center of the remote to choose a preset or fine-tune speed, light and color. Start a sleep timer for a quiet wind-down. On Mac, use full screen for an uninterrupted view, or pause and save a frame as a PNG.
 

@@ -1,6 +1,6 @@
-# Blueshift 1.1 verification
+# Blueshift 1.1 preview 3 verification
 
-Xcode 27.3 built the Mac viewer, tvOS device and simulator Release targets from clean exports. The Mac screen saver and both apps use the same [Metal program](../Resources/Flight.msl).
+Xcode 27.3 built version 1.1 (build 4) of the Mac viewer, tvOS device and simulator Release targets from clean exports. The Mac screen saver and both apps use the same [Metal program](../Resources/Flight.msl).
 
 | Check | Result |
 | --- | --- |
@@ -13,6 +13,6 @@ Xcode 27.3 built the Mac viewer, tvOS device and simulator Release targets from 
 
 [Remote controls](controls.jpg) · [Default flight](preview.jpg)
 
-Metal source SHA-256 `9fb609545803ad6cf19a479efc13678a27bb744b688a5091b3daf225dd106e05`
+Metal source SHA-256 `f22962630b9a3d1c3e6587f9f8653199369d6fbe29ed44b29de3bd7d2e19beb7`
 
-Rendered 600 frames at 1920 × 1080. Mean GPU time 0.730 ms. The timing covers GPU execution during offscreen capture on the development Mac. A physical Apple TV, a physical Siri Remote, installation through System Settings and the Mac save panel remain untested.
+Rendered 600 frames at 1920 × 1080. Mean GPU time 0.964 ms. The timing covers GPU execution during offscreen capture on the development Mac. A physical Apple TV, a physical Siri Remote, an Intel Mac, installation through System Settings and the Mac save panel remain untested.

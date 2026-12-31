@@ -1,6 +1,6 @@
 # Blueshift
 
-Race through blue starlight. Small points gather near the center, then stretch into brilliant trails as they pass on either side.
+Watch a ring of blue sparks stretch into icy streaks. A much slower current of blue vapor turns behind the light.
 
 ![Blueshift rendered in Metal](Docs/preview.jpg)
 
