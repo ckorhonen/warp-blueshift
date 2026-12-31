@@ -26,7 +26,6 @@ float3 finishColor(float3 rgb, constant FlightUniforms &u) {
 vertex float4 skyVertex(uint v [[vertex_id]]) {
     return float4(float2(v == 1 ? 3. : -1., v == 2 ? 3. : -1.), 0., 1.);
 }
-
 // C1 interpolation in each lattice cell. Rotate each octave to hide the axes.
 float2 smoke(texture2d<float> n, float2 x) {
     float2 f = fract(x);
@@ -44,24 +43,26 @@ float2 turbulence(texture2d<float> n, float2 p) {
     }
     return d;
 }
-// The dark pupil is surrounded by a slowly breathing cyan veil. Sampling
-// direction vectors keeps the volume seamless across the horizontal axis.
+
+// A diffuse veil of ice behind the stars. Keep the line of sight clear, with
+// the same optical axis as the particle pass. No camera roll.
 fragment half4 skyFragment(float4 pos [[position]],constant FlightUniforms &u [[buffer(0)]],
                            texture2d<float> noise [[texture(1)]]) {
-    float t=u.time+u.epoch*64.;
+    float t=u.time+u.epoch*64.f;
     float2 p=(pos.xy-.5*u.resolution)/min(u.resolution.x,u.resolution.y);
     float r=length(p);
-    float2 dir=p/max(.008,r);
-    float z=log2(.09+r)-t*1.07;
-    float2 haze=turbulence(noise,dir*3.61+float2(z*.22,z*.38));
-    float2 dust=turbulence(noise,p*2.19+haze*.18+float2(.14*t,-.17*t));
-    float bloom=.52+.48*haze.x+.23*dust.y;
-    float3 c=float3(.004,.013,.041);
-    c+=float3(.044,.102,.221)*bloom*smoothstep(.033,.18,r);
-    c+=float3(.035,.074,.128)*(.85+dust.x)*exp2(-r*3.25);
-    c+=float3(.047,.089,.19)*exp2(-29.*abs(r-.13))*(.6+haze.y);
+    float2 direction=p*rsqrt(.003+dot(p,p));
+    float z=log2(.046+r)-1.25*t;
+    float2 haze=turbulence(noise,direction*2.23+float2(z*.36,z*.32));
+    float2 dust=turbulence(noise,direction*5.19+haze*.5+float2(-.42*z,.82*z));
+    float f=saturate(.54+haze.x+.29*dust.y);
+    float3 c=float3(.005,.043,.109)+float3(.008,.055,.121)*(.08+1.22*f)*smoothstep(.026,.22,r);
+    c+=float3(.018,.048,.116)*exp2(-12.*abs(r-.116))*(.9+haze.y*.48);
+    float halo=exp2(-22.*abs(r-.081));
+    c+=float3(.035,.063,.149)*halo*(.68+haze.x*.3+dust.y*.28);
     return half4(half3(finishColor(c*u.glow,u)),1.);
 }
+
 uint bits(uint x) {
     x ^= x >> 16; x *= 0x7feb352du;
     x ^= x >> 15; x *= 0x846ca68bu;
@@ -77,50 +78,66 @@ struct Light {
     float variation [[flat]];
 };
 
-// Project the shutter-open and shutter-close points into a single, padded
-// strip. We integrate the luminous core separately from its optical halo.
+// Each particle flies on its own ray from infinity. Vary its distance and
+// exposure independently. Reseed offscreen to avoid repeating spokes.
 vertex Light starVertex(uint v [[vertex_id]], uint i [[instance_id]],
                         constant FlightUniforms &u [[buffer(0)]]) {
     uint id=bits(i+294117u);
     float t=u.time+u.epoch*64.f;
     float size=min(u.resolution.x,u.resolution.y);
-    float phase=t*mix(.32,.64,rnd(id+2u))+rnd(id);
+    float phase=t*mix(.584,1.006,rnd(id+2u))+rnd(id);
     uint seed=bits(id+uint(phase)*112619u);
     float age=fract(phase);
     float a=6.2831853*rnd(seed+1u);
     float2 dir=float2(cos(a),sin(a));
     float2 perp=float2(-dir.y,dir.x);
     float x=rnd(seed+4u);
-    float r=.087+1.56*age*age;
-    float base=powr(rnd(seed+6u),2.4);
-    float lum=mix(.17,1.65,base)*smoothstep(0.,.09,age)*(1.-smoothstep(.9,1.,age));
-    float2 eye=u.resolution*.5+size*float2(.0035*sin(t*.4),.0021*cos(t*.24));
-    float factor=smoothstep(.095,.52,r);
-    float width=max(.68,(.59+1.21*base)*(.58+factor*.81)*size/850.);
-    float dist=size*(.014+.302*r)*(.4+x*.8)*(u.mode==1u?.37:(u.mode==2u?1.66:1.));
-    float reach=max(2.,width*5.);
+    float base=rnd(seed+6u);
+
+    float r=.041*exp2(age*(5.3+.62*age));
+    float scatter=rnd(seed+12u);
+    // Short, soft points in the focal plane fill the gap before a long exposure.
+    float spark=1.-smoothstep(.116,.31,r);
+    float focus=.65+scatter*.35;
+    float lum=(.53+.47*base)*smoothstep(.04,.094,r)*(.48+.54*smoothstep(.13,.28,r))*(1.-smoothstep(.91,1.,age));
+    lum*=1.+spark*.16;
+    float width=(.00102+.00612*r)*(.67+.58*base)*size;
+    float exposure=u.mode==1u?.44:(u.mode==2u?1.50:1.);
+    float dist=r*size*mix(.222,.472,x)*exposure*(1.-spark*.63*scatter);
+    float reach=max(3.,width*5.6);
+    float keep=u.density*.222;
+    lum*=mix(1.,focus,spark);
+
     float2 corner=float2(float(v&1u),float(v>>1u)*2.-1.);
     float along=mix(-reach,dist+reach,corner.x);
-    float2 pixel=eye+dir*(r*size-dist+along)+perp*corner.y*reach;
+    float offset=(rnd(seed+17u)-.5)*size*.012;
+    float2 pixel=u.resolution*.5+perp*offset+dir*(r*size-dist+along)+perp*corner.y*reach;
     Light o;
     o.position=float4((pixel/u.resolution*2.-1.)*float2(1.,-1.),0.,1.);
     o.uv=float2(along,corner.y*reach);
     o.scale=float2(dist,width);
-    o.strength=lum*mix(.57,1.22,factor);
-    o.variation=rnd(seed+7u);
-    if (rnd(id+5u) > u.density*.36 || lum<.003) o.position=float4(2.,2.,0.,1.);
+    o.strength=lum;
+    o.variation=base;
+    if (rnd(id+5u) > keep || lum<.003) o.position=float4(2.,2.,0.,1.);
     return o;
 }
+
 fragment half4 starFragment(Light in [[stage_in]], constant FlightUniforms &u [[buffer(0)]]) {
     float l=in.scale.x;
     float x=saturate(in.uv.x/l);
-    float w=in.scale.y;
-    float d=length(float2(in.uv.x-l*x,in.uv.y))/w;
-    float focus=exp2(-1.85*d*d);
-    float glow=exp2(-.155*d*d)*u.glow;
-    float edge=exp2(-.64*d*d);
-    float3 c=float3(.26,.51,1.)*(.34*glow+.52*edge);
-    c+=mix(float3(.35,.81,1.42),float3(.94,1.24,1.61),in.variation)*focus*1.64;
-    c*=in.strength*(.68+.32*x);
+    float d=length(float2(in.uv.x-l*x,in.uv.y));
+
+    float width=in.scale.y*mix(.16,1.,sqrt(x));
+    float blur=sqrt(.27+width*width);
+    float v=d/blur;
+    float halo=d/max(.68,in.scale.y);
+    float line=exp2(-1.27*v*v)*width/blur;
+    float haze=exp2(-.102*halo*halo)*(.78+.22*x)*u.glow;
+    float3 c=float3(.046,.094,.159)*haze;
+    c+=float3(.595,.854,1.03)*line*1.17;
+    c*=in.strength*(.54+.46*smoothstep(.0,.28,x));
+    // Break up the brightest lines with a faint, moving caustic.
+    float f=in.uv.x/max(in.scale.y,1.);
+    c*=.955+.042*sin(f*.61+in.variation*42.)+.032*sin(f*2.18);
     return half4(half3(finishColor(c,u)),0.);
 }

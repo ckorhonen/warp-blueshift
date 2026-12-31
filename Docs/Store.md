@@ -2,7 +2,7 @@
 
 **Fly through blue starlight**
 
-Needles of electric blue light stretch out of a dark, still center. Close passes bloom into sharp white lines with a soft blue fringe. Set the exposure to freeze the stars into short dashes or stretch them into long trails of light.
+Race through blue starlight. Small points gather near the center, then stretch into brilliant trails as they pass on either side. Set the exposure to freeze the stars into short dashes or stretch them into long trails of light.
 
 Each frame is drawn live on your device. On Apple TV, press the center of the remote to choose a preset or fine-tune speed, light and color. Start a sleep timer for a quiet wind-down. On Mac, use full screen for an uninterrupted view, or pause and save a frame as a PNG.
 

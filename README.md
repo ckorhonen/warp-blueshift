@@ -1,8 +1,10 @@
 # Blueshift
 
-Needles of electric blue light stretch out of a dark, still center. Close passes bloom into sharp white lines with a soft blue fringe.
+Race through blue starlight. Small points gather near the center, then stretch into brilliant trails as they pass on either side.
 
 ![Blueshift rendered in Metal](Docs/preview.jpg)
+
+[Build checks](Docs/Verification.md) · [Apple TV controls](#apple-tv) · [Mac viewer](#mac-viewer)
 
 ## Mac screen saver
 
