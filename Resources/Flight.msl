@@ -64,8 +64,8 @@ float faintStars(texture2d<float> n, float2 p, float cells, float pixels) {
 
 float3 galaxy(float2 p, float t, float pixels, texture2d<float> n,
               constant FlightUniforms &u) {
-    float accelerate=smoothstep(.68,3.78,t);
-    float charge=smoothstep(.47,1.96,t);
+    float accelerate=smoothstep(1.55,2.6,t);
+    float charge=smoothstep(.88,2.19,t);
     float2 shift=p/(1.+.012*t+.13*accelerate);
     float2 pattern=rot(shift,.694);
     float2 clouds=mist(n,pattern*4.22+4.49);
@@ -87,8 +87,7 @@ float3 galaxy(float2 p, float t, float pixels, texture2d<float> n,
     float grain=faintStars(n,shift,86.,pixels)+.62*faintStars(n,shift+.7,133.,pixels);
     float3 star=mix(float3(1.09,.978,.92),float3(.34,.61,1.45),charge);
     c+=grain*(.46+2.23*nebula)*star*(1.-smoothstep(.7,2.3,t))*u.density;
-    return c*(1.-smoothstep(1.71,4.22,t)) +
-           float3(.058,.147,.39)*accelerate*(.3+.7*exp2(-dot(p,p)*11.));
+    return c*(1.-smoothstep(.92,2.42,t));
 }
 
 // Tile the two-channel noise in depth. Projecting the unit circumference
@@ -108,61 +107,77 @@ float3 corridor(float2 p,float t,texture2d<float> n,constant FlightUniforms &u) 
     float2 haze=mist(n,p*5.6+float2(t*.26,-t*.34));
     float2 fog=mist(n,p*17.3+.87*haze+float2(-t*.67,t*.25));
     float throat=1.-smoothstep(.105,.47,r);
+    // Integrate a varying forward speed. All layers share this displacement
+    // so a single cloud can be followed from the throat to the edge.
+    float travel=22.95*t+1.42*sin(1.65*t)+.56*sin(5.7*t);
+    float roll=-2.12*t+.136*sin(t*1.9);
     float3 c=float3(0.);
     float transmission=1.;
     for(int i=0;i<3;++i) {
         float layer=float(i);
-        float depth=(.72+.36*layer)/max(.046,r+.008);
-        float z=(depth+.44*log2(.07+depth))*(u.mode==1u?1.21:(u.mode==2u?.81:1.));
-        float axial=z+t*5.22;
+        float depth=(.90+.22*layer)/max(.046,r+.008);
+        float z=(depth+.087*log2(.07+depth))*(u.mode==1u?1.21:(u.mode==2u?.81:1.));
+        float axial=z+travel;
         float2 wind=gas(n,float2(.24*axial,layer*34.13+.278*t));
-        float turn=.238*log2(.08+depth)+.183*depth+.41*t+.24*wind.x;
-        turn+=.156*haze.y+.15*throat*fog.y;
+        float turn=.017*depth+roll+.114*wind.x+.147*throat*throat;
+        turn+=.037*haze.y+.043*throat*fog.y;
         float2 wall=rot(axis,turn);
-        float2 mass=volume(n,wall*1.62+12.*layer,.196*axial+layer*51.);
-        float2 shear=volume(n,wall*3.15+.51*mass,.408*axial+layer*16.);
-        float2 uv=rot(wall,.13*shear.y+.16*mass.x);
-        float2 eddy=volume(n,uv*5.77+.74*shear,.661*axial+layer*63.);
-        float2 crest=volume(n,uv*2.57+.78*mass,.227*axial+layer*39.);
-        float2 spray=volume(n,uv*10.13+1.33*eddy,axial*.93+layer*37.);
-        float2 gasField=mass+.57*shear+.26*eddy+.102*spray;
-        float rolling=throat*(.44*haze.y+.28*fog.y+.35*eddy.x+.18*spray.x);
-        float value=.478+.86*gasField.x+.48*crest.y+.163*wind.y+.15*haze.x+rolling;
+        // Integrate the broad light over a short section of the wall.
+        // This keeps the rapidly moving foreground soft at full speed.
+        float2 cloudUV=wall*2.03+12.*layer;
+        float cloudZ=.56*axial+layer*51.;
+        float2 mass=.55*volume(n,cloudUV,cloudZ)
+                   +.225*(volume(n,cloudUV,cloudZ-.174)+volume(n,cloudUV,cloudZ+.174));
+        float2 shear=volume(n,wall*3.66+.37*mass,.852*axial+layer*16.);
+        float2 uv=rot(wall,.063*shear.y+.083*mass.x);
+        float2 eddy=volume(n,uv*7.56+.28*shear,1.182*axial+layer*63.);
+        float2 crest=volume(n,uv*2.48+.26*mass,.532*axial+layer*39.);
+        float2 spray=volume(n,uv*10.13+.44*eddy,axial*1.29+layer*37.);
+        float2 gasField=1.06*mass+.46*shear+.177*eddy+.065*spray;
+        float rimFade=1.-smoothstep(.075,.173,r);
+        float rolling=throat*(.095*haze.y+.08*fog.y+.24*eddy.x+.13*spray.x);
+        float value=.499+1.105*gasField.x+.48*crest.y+.085*wind.y+.069*haze.x+rolling;
         float sheen=exp2(-abs(crest.x+.32*shear.y+.086*eddy.x)*6.);
         float exposure=u.mode==1u?.79:(u.mode==2u?1.21:1.);
         float charge=(.46*gasField.y+.31*crest.x+.17*eddy.y+.28*sheen+rolling);
-        float flash=smoothstep(.31,.84,value*.50+charge-.077+.19*(u.density-1.))*u.glow*exposure;
-        float3 color=mix(float3(.008,.039,.221),float3(.115,.355,1.091),smoothstep(-.04,.78,value));
-        color+=float3(.16,.244,.179)*smoothstep(.39,1.11,value);
-        color+=float3(.23,.389,.541)*flash;
-        color+=float3(.71,.45,.29)*flash*flash;
-        color+=float3(.038,.065,.094)*(eddy.y+spray.x*.4);
-        float a=i==2?1.:saturate(.494+.39*gasField.y+.32*flash);
+        float flash=smoothstep(.325,.766,value*.47+charge-.106+.026*smoothstep(.22,.44,r)+.19*(u.density-1.))*u.glow*exposure;
+        float3 color=mix(float3(.001,.012,.106),float3(.008,.342,1.261),smoothstep(-.04,.78,value));
+        color+=float3(.006,.255,.30)*smoothstep(.39,1.11,value);
+        color+=float3(.008,.49,.541)*flash;
+        color+=float3(1.02,.586,.37)*flash*flash;
+        color+=float3(.025,.044,.076)*(eddy.y+spray.x*.4);
+        float a=i==2?1.:saturate(.658+.317*gasField.y+.379*flash);
+        color=mix(color,float3(.045,.368,1.04),.58*rimFade);
         c+=transmission*a*color;
         transmission*=1.-a;
     }
     // Ionized folds follow the curved inner wall, beyond the passing gas.
     float z=1./max(.045,r+.008);
-    float2 rimUV=rot(axis,.25*z+.78*t+.41*haze.x);
-    float2 ember=volume(n,rimUV*3.33+.38*fog,.64*z+2.93*t);
+    float2 rimUV=rot(axis,.22*z-1.16*t+.28*haze.x);
+    float2 ember=volume(n,rimUV*3.33+.22*fog,.64*z+10.76*t);
     float2 spark=mist(n,rimUV*2.94+ember+.39*haze+float2(.74*t,-.61*t));
-    float ring=r-.126+.028*haze.x+.014*spark.y+.013*ember.x;
-    float collar=exp2(-abs(ring)*38.);
+    float ring=r-.126+.023*haze.x+.012*spark.y+.022*ember.x;
+    float collar=exp2(-abs(ring)*49.);
     float flake=saturate(.29+spark.x+.68*ember.y+.45*fog.x);
-    float curl=collar*(.07+1.6*flake*flake);
-    float light=exp2(-4.61*r);
+    float curl=collar*(.038+.99*flake*flake);
+    float light=exp2(-5.47*r);
     // The inner edge breaks into short, bright foam as the wall rolls past.
     float ridge=exp2(-abs(ring-.013-.02*fog.x)*63.);
     float arc=smoothstep(.06,.58,ember.x+.47*spark.y+.38*fog.y);
-    c+=float3(.33,.69,.56)*ridge*(.26+.82*arc)*u.glow;
-    c+=float3(.127,.294,.573)*light;
-    c+=float3(.63,.87,.69)*curl*u.glow;
-    c+=float3(.23,.36,.47)*exp2(-abs(r-.194)*13.)*smoothstep(.026,.47,spark.y+.43*ember.x);
-    float halo=exp2(-length(p+.009*haze)*13.);
-    c+=float3(.36,.392,.38)*halo*u.glow;
+    c+=float3(.168,.40,.475)*ridge*(.26+.82*arc)*u.glow;
+    c+=float3(.007,.177,.526)*light;
+    c+=float3(.54,.65,.687)*curl*u.glow;
+    c+=float3(.014,.114,.265)*exp2(-abs(r-.194)*13.)*smoothstep(.026,.47,spark.y+.43*ember.x);
+    float halo=exp2(-length(p+.004*haze)*18.);
+    c+=float3(.17,.344,.59)*halo*u.glow;
+    float gap=smoothstep(.066,.12,r)*(1.-smoothstep(.18,.3,r));
+    c=mix(c,float3(.034,.405,1.08),.117*gap);
+    c+=float3(.37,.424,.59)*exp2(-max(0.,r-.077)*48.);
+    // Keep clear blue between the white-hot pockets of light.
+    c.r*=mix(1.10,.66+.39*smoothstep(.20,.76,c.r),smoothstep(.09,.19,r));
     float3 over=max(float3(0.),c-.73);
     c=min(c,.73)+.262*(1.-exp2(-5.3*over));
-    float source=1.-smoothstep(.054,.086,r+.003*fog.x);
+    float source=1.-smoothstep(.055,.091,r+.002*fog.x);
     c=mix(c,float3(1.02,1.045,1.058),source*min(1.,.7+.3*u.glow));
     return max(float3(0.),c+.011*gas(n,p*u.resolution.y).x);
 }
@@ -173,21 +188,24 @@ fragment half4 skyFragment(float4 pos [[position]], constant FlightUniforms &u [
     float size=min(u.resolution.x,u.resolution.y);
     float2 p=(pos.xy-.5*u.resolution)/size;
     float3 c;
-    if(t<4.58) {
+    if(t<4.5) {
         c=galaxy(p,t,size,noise,u);
-        float surge=smoothstep(3.26,4.57,t);
-        c+=float3(.33,.54,.71)*surge*(.58+.78*exp2(-dot(p,p)*7.));
-        float2 radial=p*rsqrt(.005+dot(p,p));
-        float2 cloud=mist(noise,radial*4.85+float2(t*.78,-t*.48));
-        float3 spill=float3(.26,.49,.92)*smoothstep(1.82,4.26,t);
-        c+=spill*saturate(.29+.33*cloud.x+.19*cloud.y)*u.glow;
-        c+=float3(.174,.253,.44)*exp2(-abs(p.y+.169)*120.-abs(p.x+.23)*4.)*
-           smoothstep(2.32,3.02,t)*u.glow;
+        // The stars leave a dark central opening. A brief, local bloom
+        // grows from that opening as the inner wall comes into view.
+        float r=length(p);
+        float ignition=smoothstep(4.17,4.318,t);
+        float bloom=ignition*(1.-smoothstep(4.34,4.61,t));
+        float core=1.-smoothstep(.012,.058+.087*ignition,r);
+        c+=bloom*(float3(.04,.169,.463)+float3(.17,.42,.77)*exp2(-5.7*r));
+        c+=float3(1.32,1.39,1.57)*core*ignition;
+        c+=float3(.44,.681,1.)*exp2(-r*8.7)*bloom*u.glow;
+        if(t>4.32) {
+            float reveal=smoothstep(4.32,4.50,t);
+            c=mix(c,corridor(p,t,noise,u),reveal);
+        }
     } else {
         c=corridor(p,t,noise,u);
     }
-    float wash=smoothstep(4.02,4.56,t)*(1.-smoothstep(4.60,5.17,t));
-    c=mix(c,float3(.896,.944,.986),wash);
     return half4(half3(finishColor(c,u)),1.);
 }
 
@@ -210,39 +228,43 @@ vertex Starlight starVertex(uint v [[vertex_id]],uint i [[instance_id]],
     float t=u.time+u.epoch*64.;
     Starlight out={};
     out.position=float4(2.,2.,0.,1.);
-    if (t>=4.56) return out;
+    if (t>=4.5) return out;
     uint id=bits(i+494707u);
     if(random01(id+2u)>.811*u.density) return out;
     float size=min(u.resolution.x,u.resolution.y);
-    float accel=max(0.,t-.57);
-    float displacement=.004*t+.008*accel*accel+.00142*powr(accel,5.);
+    float accel=max(0.,t-1.63);
+    float displacement=.005*t+.058*accel*accel+.0062*powr(accel,4.);
     float cycle=random01(id+3u)+displacement*mix(.66,1.22,random01(id+4u));
     uint key=bits(id+uint(cycle)*17629u);
     float age=fract(cycle);
     float angle=6.2831853*random01(key+5u);
     float2 axis=float2(cos(angle),sin(angle));
     float2 normal=float2(-axis.y,axis.x);
-    float r=.006+.847*powr(age,.78)+.41*powr(age,8.);
+    float r=.009+1.205*powr(age,.715)+.41*powr(age,8.);
+    r+=.054*smoothstep(2.46,3.92,t)*(1.-smoothstep(.08,.4,r));
     float x=random01(key+6u);
     float depth=smoothstep(0.,.79,r);
     float bright=powr(random01(key+7u),3.6);
-    float charge=smoothstep(.69,2.62,t);
-    float energy=smoothstep(1.64,4.56,t);
-    float stretch=(.017*charge+.44*powr(energy,2.24))*(.24+1.37*x);
-    stretch*=.81+.55*random01(key+10u);
+    float charge=smoothstep(1.08,2.24,t);
+    float energy=smoothstep(2.08,2.87,t);
+    float momentum=smoothstep(2.9,4.25,t);
+    float stretch=(.026*charge+.71*energy+.14*momentum)*(.39+.78*x);
+    stretch*=.89+.23*random01(key+10u);
     float exposure=u.mode==1u?.58:(u.mode==2u?1.34:1.);
-    float lengthPx=max(.01,size*r*stretch*exposure);
-    float width=size*(.00046+.00147*bright)*(.74+.36*depth)*(1.+.97*charge+1.16*energy);
+    float retreat=smoothstep(4.18,4.48,t);
+    float lengthPx=max(.01,size*r*min(stretch*exposure,1.32)*(1.-.72*retreat));
+    float width=size*(.00054+.00135*bright)*(.83+.29*depth)*(1.+.64*charge+.78*energy+.44*momentum);
+    width*=mix(1.,.418+.47*r,energy);
     float pad=max(2.5,width*4.6);
     float2 corner=float2(float(v&1u),float(v>>1u)*2.-1.);
     float2 uv=float2(mix(-pad,lengthPx+pad,corner.x),corner.y*pad);
-    float2 pt=u.resolution*.5+(r*size+uv.x-.45*lengthPx)*axis+normal*uv.y;
+    float2 pt=u.resolution*.5+(r*size+uv.x-.61*lengthPx)*axis+normal*uv.y;
     float band=dot(axis*r,float2(.77,-.636))+.46;
     float cloud=exp2(-13.*band*band);
-    float fade=smoothstep(.0,.045,age)*(1.-smoothstep(.954,1.,age));
-    float power=(.21+1.03*bright+.47*charge+.54*energy)*fade*(.73+.8*cloud);
-    float3 color=mix(float3(1.,.89,.856),float3(.549,.767,1.22),charge);
-    out.light=power*color*(1.-smoothstep(4.0,4.54,t));
+    float fade=smoothstep(.0,.013,age)*(1.-smoothstep(.954,1.,age));
+    float power=(.35+1.07*bright+.24*charge+.13*energy)*fade*mix(.82+.85*cloud,1.,charge);
+    float3 color=mix(float3(1.,.89,.856),float3(.516,.646,1.06),charge);
+    out.light=power*color*(1.-retreat);
     out.position=float4((pt/u.resolution*2.-1.)*float2(1.,-1.),0.,1.);
     out.uv=uv;
     out.scale=float2(lengthPx,width);
@@ -255,6 +277,6 @@ fragment half4 starFragment(Starlight in [[stage_in]],constant FlightUniforms &u
     float blur=sqrt(.19+in.scale.y*in.scale.y);
     float d=dist/blur;
     float core=exp2(-1.27*d*d)*in.scale.y/blur;
-    float3 scatter=float3(.129,.20,.356)*exp2(-.17*d*d)*u.glow;
+    float3 scatter=float3(.066,.094,.203)*exp2(-.17*d*d)*u.glow;
     return half4(half3(finishColor(in.light*(core*1.35+scatter),u)),0.);
 }
