@@ -99,91 +99,72 @@ float2 volume(texture2d<float> n, float2 p, float z) {
     return mix(gas(n,uv),gas(n,uv+float2(shift)),smoothstep(0.,1.,fract(z)));
 }
 
-// Each stream is a ribbon along the curved wall. Angular falloff makes it
-// widen with perspective. A separate fringe scatters its light into the gas.
-float ribbon(float2 dir,float angle,float width) {
-    float2 offset=dir-float2(cos(angle),sin(angle));
-    float x=dot(offset,offset)/(width*width);
-    return exp2(-x)+.25*exp2(-.176*x)+.22*exp2(-9.*x);
-}
-
+// Intersect the view with layered, translucent walls. The near wall
+// expands past the camera while the deeper gas curls around the opening.
 float3 corridor(float2 p,float t,texture2d<float> n,constant FlightUniforms &u) {
-    p-=centre(t)*.48;
+    p-=centre(t)*.17;
     float r=length(p);
-    // The camera travels along the tube. Nearby structure crosses the
-    // screen rapidly while eddies deeper inside the bend stay in view.
-    float z=.42/(r+.053)-.38*log2(r+.05);
-    float flow=z+4.37*t;
-    float horizon=exp2(-8.7*r);
-    float2 wake=mist(n,float2(p.x*5.+.27*t,p.y*5.-.36*t));
-    float2 bend=gas(n,float2(.29*flow,.17*t));
-    float2 ray=p+(.009+.044*horizon)*wake+(.007+.059*horizon)*bend;
-    float2 normal=ray*rsqrt(dot(ray,ray)+.00041);
-    float twist=.065*z+.204*sin(.247*flow)+.22*sin(.8*t)+.139*t+(.23*sin(.69*z+.62*t)+.44)*horizon;
-    float2 wall=rot(normal,twist);
-    float2 billow=volume(n,wall*1.78,.25*flow);
-    float2 curl=volume(n,wall*3.1+.44*billow,.47*flow+53.);
-    wall=rot(wall,.099*billow.y+.044*curl.x+.027*wake.y);
-    float2 bands=volume(n,wall*6.3+.45*curl,.68*flow);
-    float2 filaments=volume(n,wall*14.1+.72*bands,1.23*flow);
-    float2 detail=volume(n,wall*25.4+bands,1.81*flow);
-    float2 broken=billow+.51*curl+.26*bands+.105*filaments+.046*detail;
-    float2 veil=volume(n,wall*1.34+1.8,.34*flow-19.);
-    float softness=u.mode==1u?.74:(u.mode==2u?1.37:1.);
-    float width=1.01*(.86+.14*u.density)*softness;
-    float2 gate=gas(n,float2(.47*flow,.133*flow));
-    float2 wing=gas(n,float2(-.151*flow,.328*flow)+47.);
-    float g=flow*.33;
-    float light=ribbon(wall,.38*sin(g)+.57*sin(.39*g),width*(.17+.21*gate.y))*
-               smoothstep(-.27,.36,gate.x+.015);
-    light+=ribbon(wall,1.39+.79*sin(.73*g+4.),width*(.127+.17*wing.x))*
-               smoothstep(-.25,.33,wing.y-.115);
-    light+=ribbon(wall,3.61+.73*cos(.78*g),width*(.17+.24*gate.x))*
-               smoothstep(-.24,.42,gate.y-.17);
-    light+=ribbon(wall,5.24+.81*sin(.71*g),width*(.112+.11*wing.y))*
-               smoothstep(-.32,.43,wing.x-.10);
-    // A quieter inner layer shows through the passing gaps in the foreground.
-    float2 inner=rot(normal,-.24*twist+.11*veil.x+.24*horizon);
-    float2 drift=volume(n,inner*2.17,flow*.155+76.);
-    float2 shadeField=volume(n,inner*4.5+.49*drift,flow*.36+27.);
-    float2 rim=gas(n,float2(flow*.176-.51,flow*.231));
-    float rayLight=ribbon(inner,2.47+.98*cos(.6*g),width*.046)*smoothstep(-.27,.43,rim.x);
-    rayLight+=ribbon(inner,5.38+.47*sin(.93*g),width*.093)*smoothstep(-.32,.27,rim.y-.09);
-    float shade=saturate(.396+.79*broken.x+.54*veil.y+.13*wake.x+.43*drift.x);
-    float ice=saturate(.56+.77*broken.y+.63*veil.x+.28*curl.x);
-    float3 c=mix(float3(.074,.012,.146),float3(.18,.111,.65),shade);
-    c+=float3(.004,.032,.118)*ice*ice;
-    c+=float3(.034,.014,.072)*broken.y+.016*wake.x;
-    float flicker=saturate(.46+broken.x*.43+broken.y*.87+veil.x*.31);
-    float2 vapor=volume(n,wall*3.78+1.76*curl,1.08*flow);
-    float cloud=saturate(.28+.71*veil.y+.69*billow.x+.56*curl.y+.29*bands.x+.17*vapor.x);
-    float gleam=(light*(.31+.79*flicker+.34*vapor.y+.28*curl.y)+rayLight*(.57+.56*shadeField.y)+.22*powr(ice,4.)*(.2+.8*shade)+.22*cloud*cloud)*(.62+.38*u.density);
-    float wisp=saturate(.24+.73*shadeField.x+.92*drift.y+.49*bands.y);
-    c+=float3(.018,.069,.164)*wisp;
-    // Irregular translucent sheets roll out from inside the bend. Their
-    // edges catch light at different depths than the broad ribbons above.
-    float2 foam=volume(n,rot(normal,-twist*.43+drift.x*.5)*7.9,flow*.81);
-    float glint=saturate(.75*shadeField.x+.53*drift.x+.18*bands.x+.16*foam.x+.43);
-    float crest=smoothstep(.08,.28,glint)*(1.-smoothstep(.31,.61,glint));
-    gleam+=crest*(.17+.19*foam.y)*(.46+.84*wisp)*(.31+.69*ice);
-    gleam+=horizon*(.67*exp2(-abs(glint-.4)*6.)+.26*foam.y)*(.55+.49*ice);
-    float swell=1.+.22*drift.y+.21*shadeField.x+.19*foam.y;
-    gleam*=swell;
-    // Diffuse afterglow through the outer wall with a cooler, more
-    // transparent strip along the inside edge of the passing sheet.
-    float stripe=drift.x+.68*shadeField.x+.39*foam.y+.27*bands.x;
-    float patch=smoothstep(.09,.72,stripe+.58*curl.x+.23*filaments.y);
-    float thin=exp2(-abs(stripe-.29)*17.);
-    gleam+=.49*patch*patch*(.34+.55*wisp+.38*curl.y)+.072*thin*glint;
-    c+=float3(.037,.031,.052)*shadeField.x;
-    c+=float3(.012,.028,.041)*bands.x;
-    float spark=exp2(-length(ray)*24.)+.43*exp2(-r*16.);
-    gleam+=horizon*(.14+.24*flicker+.49*wisp)+spark*(.57+.4*broken.y);
-    gleam*=u.glow;
-    c+=float3(.09,.586,.652)*smoothstep(.079,.823,gleam);
-    c+=float3(.594,.275,.121)*smoothstep(.548,1.41,gleam);
-    c+=.012*gas(n,p*u.resolution.y).x;
-    return max(float3(0.),c);
+    float2 axis=p*rsqrt(dot(p,p)+.000001);
+    float2 haze=mist(n,p*5.6+float2(t*.26,-t*.34));
+    float2 fog=mist(n,p*17.3+.87*haze+float2(-t*.67,t*.25));
+    float throat=1.-smoothstep(.105,.47,r);
+    float3 c=float3(0.);
+    float transmission=1.;
+    for(int i=0;i<3;++i) {
+        float layer=float(i);
+        float depth=(.72+.36*layer)/max(.046,r+.008);
+        float z=(depth+.44*log2(.07+depth))*(u.mode==1u?1.21:(u.mode==2u?.81:1.));
+        float axial=z+t*5.22;
+        float2 wind=gas(n,float2(.24*axial,layer*34.13+.278*t));
+        float turn=.238*log2(.08+depth)+.183*depth+.41*t+.24*wind.x;
+        turn+=.156*haze.y+.15*throat*fog.y;
+        float2 wall=rot(axis,turn);
+        float2 mass=volume(n,wall*1.62+12.*layer,.196*axial+layer*51.);
+        float2 shear=volume(n,wall*3.15+.51*mass,.408*axial+layer*16.);
+        float2 uv=rot(wall,.13*shear.y+.16*mass.x);
+        float2 eddy=volume(n,uv*5.77+.74*shear,.661*axial+layer*63.);
+        float2 crest=volume(n,uv*2.57+.78*mass,.227*axial+layer*39.);
+        float2 spray=volume(n,uv*10.13+1.33*eddy,axial*.93+layer*37.);
+        float2 gasField=mass+.57*shear+.26*eddy+.102*spray;
+        float rolling=throat*(.44*haze.y+.28*fog.y+.35*eddy.x+.18*spray.x);
+        float value=.478+.86*gasField.x+.48*crest.y+.163*wind.y+.15*haze.x+rolling;
+        float sheen=exp2(-abs(crest.x+.32*shear.y+.086*eddy.x)*6.);
+        float exposure=u.mode==1u?.79:(u.mode==2u?1.21:1.);
+        float charge=(.46*gasField.y+.31*crest.x+.17*eddy.y+.28*sheen+rolling);
+        float flash=smoothstep(.31,.84,value*.50+charge-.077+.19*(u.density-1.))*u.glow*exposure;
+        float3 color=mix(float3(.008,.039,.221),float3(.115,.355,1.091),smoothstep(-.04,.78,value));
+        color+=float3(.16,.244,.179)*smoothstep(.39,1.11,value);
+        color+=float3(.23,.389,.541)*flash;
+        color+=float3(.71,.45,.29)*flash*flash;
+        color+=float3(.038,.065,.094)*(eddy.y+spray.x*.4);
+        float a=i==2?1.:saturate(.494+.39*gasField.y+.32*flash);
+        c+=transmission*a*color;
+        transmission*=1.-a;
+    }
+    // Ionized folds follow the curved inner wall, beyond the passing gas.
+    float z=1./max(.045,r+.008);
+    float2 rimUV=rot(axis,.25*z+.78*t+.41*haze.x);
+    float2 ember=volume(n,rimUV*3.33+.38*fog,.64*z+2.93*t);
+    float2 spark=mist(n,rimUV*2.94+ember+.39*haze+float2(.74*t,-.61*t));
+    float ring=r-.126+.028*haze.x+.014*spark.y+.013*ember.x;
+    float collar=exp2(-abs(ring)*38.);
+    float flake=saturate(.29+spark.x+.68*ember.y+.45*fog.x);
+    float curl=collar*(.07+1.6*flake*flake);
+    float light=exp2(-4.61*r);
+    // The inner edge breaks into short, bright foam as the wall rolls past.
+    float ridge=exp2(-abs(ring-.013-.02*fog.x)*63.);
+    float arc=smoothstep(.06,.58,ember.x+.47*spark.y+.38*fog.y);
+    c+=float3(.33,.69,.56)*ridge*(.26+.82*arc)*u.glow;
+    c+=float3(.127,.294,.573)*light;
+    c+=float3(.63,.87,.69)*curl*u.glow;
+    c+=float3(.23,.36,.47)*exp2(-abs(r-.194)*13.)*smoothstep(.026,.47,spark.y+.43*ember.x);
+    float halo=exp2(-length(p+.009*haze)*13.);
+    c+=float3(.36,.392,.38)*halo*u.glow;
+    float3 over=max(float3(0.),c-.73);
+    c=min(c,.73)+.262*(1.-exp2(-5.3*over));
+    float source=1.-smoothstep(.054,.086,r+.003*fog.x);
+    c=mix(c,float3(1.02,1.045,1.058),source*min(1.,.7+.3*u.glow));
+    return max(float3(0.),c+.011*gas(n,p*u.resolution.y).x);
 }
 
 fragment half4 skyFragment(float4 pos [[position]], constant FlightUniforms &u [[buffer(0)]],

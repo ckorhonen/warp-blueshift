@@ -2,7 +2,7 @@
 
 **Jump into a tunnel of light**
 
-Jump from a field of stars into a deep indigo tunnel. Bright sheets of light rush past at different depths after a single white flash. Replay the jump at any time or stay in the tunnel for as long as you like.
+Jump from a field of stars into a swirling blue tunnel. Bright folds of cloud rush past as you fly toward a steady white opening. Replay the jump at any time or stay in the tunnel for as long as you like.
 
 Each frame is drawn live on your device. On Apple TV, press the center of the remote to choose a preset or fine-tune speed, light and color. Start a sleep timer for a quiet wind-down. On Mac, use full screen for an uninterrupted view, or pause and save a frame as a PNG.
 
