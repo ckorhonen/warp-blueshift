@@ -36,9 +36,6 @@ struct ViewerRootView: View {
         }
         .animation(.easeInOut(duration: 0.24), value: model.controlsVisible)
         .animation(.easeInOut(duration: 0.2), value: model.exportMessage)
-        .onAppear {
-            model.showControlsTemporarily()
-        }
     }
 }
 
@@ -74,6 +71,11 @@ private struct ViewerControls: View {
                     ControlIconButton(systemName: model.isPaused ? "play.fill" : "pause.fill",
                                       label: model.isPaused ? "Resume" : "Pause") {
                         model.togglePause()
+                    }
+
+                    ControlIconButton(systemName: "arrow.counterclockwise",
+                                      label: "Replay jump") {
+                        model.replay()
                     }
 
                     ControlIconButton(systemName: "square.and.arrow.up",

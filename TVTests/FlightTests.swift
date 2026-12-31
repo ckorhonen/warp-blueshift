@@ -2,6 +2,35 @@ import XCTest
 
 // Run this against the Apple TV simulator. The app receives real remote input.
 final class FlightTests: XCTestCase {
+    func testReplayEntry() {
+        let app = XCUIApplication()
+        let remote = XCUIRemote.shared
+        app.launchEnvironment["UITEST_PRESET"] = "Transit"
+        app.launch()
+        let screen = app.buttons["flight"]
+        XCTAssertTrue(screen.waitForExistence(timeout: 12))
+        remote.press(.select)
+        let preset = app.buttons["Flight preset"]
+        XCTAssertTrue(preset.waitForExistence(timeout: 6))
+        for _ in 0..<8 { remote.press(.down) }
+        let replay = app.buttons["Replay jump"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 4))
+        XCTAssertTrue(replay.hasFocus)
+        remote.press(.select)
+        XCTAssertTrue(screen.waitForExistence(timeout: 4))
+        XCTAssertEqual(screen.label, "Flight controls")
+        let entry = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        entry.name = "Restarted"
+        entry.lifetime = .keepAlways
+        add(entry)
+        Thread.sleep(forTimeInterval: 6.0)
+        let cruise = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        cruise.name = "Cruise"
+        cruise.lifetime = .keepAlways
+        add(cruise)
+        app.terminate()
+    }
+
     func testScene() {
         continueAfterFailure = false
         let app = XCUIApplication()

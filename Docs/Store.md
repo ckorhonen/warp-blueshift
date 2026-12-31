@@ -1,8 +1,8 @@
 # Blueshift
 
-**Fly through blue starlight**
+**Jump into a tunnel of light**
 
-Watch a ring of blue sparks stretch into icy streaks. A much slower current of blue vapor turns behind the light. Set the exposure to freeze the stars into short dashes or stretch them into long trails of light.
+Start in a field of stars. Blue streaks stretch across the sky, then a brief white flash opens into a rolling tunnel of blue and violet cloud. Replay the jump at any time or stay in the tunnel for as long as you like.
 
 Each frame is drawn live on your device. On Apple TV, press the center of the remote to choose a preset or fine-tune speed, light and color. Start a sleep timer for a quiet wind-down. On Mac, use full screen for an uninterrupted view, or pause and save a frame as a PNG.
 
@@ -10,6 +10,6 @@ Runs offline, with no ads, tracking or account. Open the app from the Apple TV H
 
 ## Notes for App Review
 
-No sign-in or external service is required. Use Select to open Flight controls, then move down to Exposure and press Left or Right. Compare Shutter with Long trails to see the change in streak length. Press Back to close the controls and Play/Pause to hold or resume the image. The sleep timer fades to black, stops drawing and restores normal idle behavior. Press Select to wake the scene.
+No sign-in or external service is required. The entry includes one bright flash and lasts about five seconds at normal speed. Select Replay jump at the bottom of Flight controls to start again. On Mac, press R. Use Select to open Flight controls, then move down to Exposure and press Left or Right. Compare Shutter with Long trails to see the change in streak length. Press Back to close the controls and Play/Pause to hold or resume the image. The sleep timer fades to black, stops drawing and restores normal idle behavior. Press Select to wake the scene.
 
 On Mac, move the pointer to reveal the controls. Space pauses the scene and Shift-Command-E opens the PNG export panel. The Mac viewer and the tvOS app share a bundle identifier for universal purchase. The macOS screen saver is a separate plug-in outside the store.

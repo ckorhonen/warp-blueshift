@@ -1,10 +1,12 @@
 # Blueshift
 
-Watch a ring of blue sparks stretch into icy streaks. A much slower current of blue vapor turns behind the light.
+Start in a field of stars. Blue streaks stretch across the sky, then a brief white flash opens into a rolling tunnel of blue and violet cloud.
 
 ![Blueshift rendered in Metal](Docs/preview.jpg)
 
 [Build checks](Docs/Verification.md) · [Apple TV controls](#apple-tv) · [Mac viewer](#mac-viewer)
+
+The entry plays once, lasting about five seconds at normal speed. It includes one bright flash. The tunnel then runs continuously.
 
 ## Mac screen saver
 
@@ -30,6 +32,7 @@ Open **Blueshift.xcodeproj** and select **Blueshift** on a tvOS 17 or later simu
 | Bloom | 40–160% |
 | Brightness | 35–100% |
 | Sleep timer | Off, 15, 30, 60 or 90 minutes |
+| Replay jump | Press Select to close the panel and restart the entry with your current settings |
 
 ![Apple TV simulator controls](Docs/controls.jpg)
 
@@ -37,7 +40,7 @@ Use Product → Test on the TV scheme to exercise the remote controls, timer and
 
 ## Mac viewer
 
-Move the pointer to show controls. Space pauses playback, H hides the controls and Shift-Command-E saves a still. Try the **Exposure** picker to switch the simulation between Classic, Shutter and Long trails.
+Move the pointer to show controls. Press **R** or click the circular arrow to replay the jump. Space pauses playback, H hides the controls and Shift-Command-E saves a still. Try the **Exposure** picker to switch the simulation between Classic, Shutter and Long trails.
 
 The **BlueshiftMac** scheme builds the separate sandboxed viewer on macOS 14 or later. Both app targets share `codes.v1be.blueshift` for universal purchase. The screen saver has its own identifier and principal class. Supply your team in Xcode for distribution builds. Run `xcodegen generate` if you edit `project.yml`.
 

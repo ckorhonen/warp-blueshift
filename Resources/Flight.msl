@@ -26,127 +26,206 @@ float3 finishColor(float3 rgb, constant FlightUniforms &u) {
 vertex float4 skyVertex(uint v [[vertex_id]]) {
     return float4(float2(v == 1 ? 3. : -1., v == 2 ? 3. : -1.), 0., 1.);
 }
-// C1 interpolation in each lattice cell. Rotate each octave to hide the axes.
-float2 smoke(texture2d<float> n, float2 x) {
-    float2 f = fract(x);
-    float2 v = floor(x)+f*f*(3.f-2.f*f);
-    return n.sample(tiled,(v+.5f)/256.f).xy-.5f;
-}
-float2 turbulence(texture2d<float> n, float2 p) {
-    const float2x2 r = float2x2(float2(1.53,1.38),float2(-1.38,1.53));
-    float2 d = smoke(n,p);
-    float a = .54;
-    for (int i=0;i<5;i++) {
-        p = r*p + float2(18.73,31.76);
-        d += a*smoke(n,p);
-        a *= .535;
-    }
-    return d;
+// The entry runs once on the flight clock. Keeping it off the repeating
+// 64-second uniform interval prevents a second flash during a long flight.
+float2 rot(float2 p, float a) {
+    return p*cos(a)+float2(-p.y,p.x)*sin(a);
 }
 
-// Look down the axis of two flowing, optically thin sheets. The projection
-// winds up near the core. Sampling the circle in XY keeps the seam invisible.
-fragment half4 skyFragment(float4 pos [[position]],constant FlightUniforms &u [[buffer(0)]],
-                           texture2d<float> noise [[texture(1)]]) {
-    float t=u.time+u.epoch*64.f;
-    float2 p=(pos.xy-.5*u.resolution)/min(u.resolution.x,u.resolution.y);
+float2 gas(texture2d<float> n, float2 p) {
+    float2 f=fract(p);
+    return n.sample(tiled,(floor(p)+f*f*(3.-2.*f)+.5)/256.).xy-.5;
+}
+
+float2 mist(texture2d<float> n,float2 p) {
+    float2 sum=gas(n,p);
+    float gain=.56;
+    for (int j=0;j<4;++j) {
+        p=float2(1.68*p.x-1.24*p.y,1.24*p.x+1.68*p.y)+float2(12.34,53.21);
+        sum+=gain*gas(n,p);
+        gain*=.51;
+    }
+    return sum;
+}
+
+float2 centre(float t) {
+    return float2(.012*sin(.88*t)+.007*cos(1.23*t),.011*sin(1.14*t+.4));
+}
+
+// Sub-pixel suns in the back of the galaxy. The projected points nearest
+// the viewer are drawn independently as streaks in the instanced pass.
+float faintStars(texture2d<float> n, float2 p, float cells, float pixels) {
+    float2 cell=p*cells;
+    float2 v=n.sample(tiled,(floor(cell)+.5)/256.).xy;
+    float2 d=(fract(cell)-.12-.76*v)*max(740.,pixels)/cells;
+    float power=fract(v.x*37.67+v.y*81.32);
+    return exp2(-dot(d,d)/(.24+.66*power))*(.04+.67*powr(power,4.));
+}
+
+float3 galaxy(float2 p, float t, float pixels, texture2d<float> n,
+              constant FlightUniforms &u) {
+    float accelerate=smoothstep(.68,3.78,t);
+    float charge=smoothstep(.47,1.96,t);
+    float2 shift=p/(1.+.012*t+.13*accelerate);
+    float2 pattern=rot(shift,.694);
+    float2 clouds=mist(n,pattern*4.22+4.49);
+    float2 details=mist(n,pattern*17.27+clouds*.86);
+    float band=pattern.x+.46+.19*clouds.y+.061*details.x;
+    float belt=exp2(-12.*band*band);
+    float pink=saturate(.37+clouds.x+.68*details.y);
+    float nebula=belt*pink;
+    float3 c=float3(.027,.016,.058)+float3(.027,.006,.011)*clouds.x;
+    c+=float3(.152,.067,.049)*nebula;
+    c+=float3(.034,.026,.103)*exp2(-3.*dot(p,p));
+    float2 beacon=float2(-.369,-.203)*(1.+.008*t+.25*accelerate);
+    float r=length(p-beacon);
+    float light=.34*exp2(-11.*r)+.58*exp2(-66.*r)+1.3*exp2(-198.*r);
+    light+=.09*exp2(-abs(p.y-beacon.y)*363.-abs(p.x-beacon.x)*19.);
+    float lens=exp2(-length((p+.78*beacon)*float2(.78,1.3))*17.);
+    float3 bright=mix(float3(.73,.826,1.),float3(.134,.504,1.61),charge);
+    c+=bright*(light+.16*lens)*u.glow;
+    float grain=faintStars(n,shift,86.,pixels)+.62*faintStars(n,shift+.7,133.,pixels);
+    float3 star=mix(float3(1.09,.978,.92),float3(.34,.61,1.45),charge);
+    c+=grain*(.46+2.23*nebula)*star*(1.-smoothstep(.7,2.3,t))*u.density;
+    return c*(1.-smoothstep(1.71,4.22,t)) +
+           float3(.058,.147,.39)*accelerate*(.3+.7*exp2(-dot(p,p)*11.));
+}
+
+// Project several moving layers on the inside of a curved funnel. The
+// angular coordinate is a unit vector, so there is no seam at +/- pi.
+float3 corridor(float2 p,float t,texture2d<float> n,constant FlightUniforms &u) {
+    p-=centre(t);
     float r=length(p);
-    float depth=log(.035+r);
-    float z=depth-1.57*t;
-    float roll=.63*depth+.22*sin(.47*t+.73*depth)+.23*t;
-    float2 d=(p*cos(roll)+float2(-p.y,p.x)*sin(roll))*rsqrt(.0007+dot(p,p));
-    float2 fog=turbulence(noise,d*2.35+float2(.41*z,.19*z));
-    float2 fold=turbulence(noise,d*5.2+.94*fog+float2(-.51*z,.24*z));
-    float2 fine=smoke(noise,d*19.1+1.37*fold+float2(z*.93,-z*.61));
-    float billow=saturate(.39+.57*fog.y+.46*fold.x+.08*fine.x);
-    float shaft=powr(saturate(.55+.36*d.x*d.y+.58*fog.x+.28*fold.y),3.);
-    float energy=(.41+.26*sin(.68*t+.41*depth)+.21*cos(.43*t))*(.41+.92*billow);
-    float aperture=smoothstep(.026,.135,r);
-    float3 c=float3(.002,.018,.048)+float3(.009,.041,.093)*(.53+.69*billow);
-    c+=float3(.033,.145,.353)*shaft*energy*aperture;
-    c+=float3(.036,.086,.181)*exp2(-13.*abs(r-.086))*(.84+fold.x*.49+.46*fog.x);
-    c+=float3(.023,.047,.089)*billow*aperture*(.64+energy);
-    return half4(half3(finishColor(c*u.glow,u)),1.);
+    float depth=log2(.026+r);
+    float flow=depth-1.51*t;
+    float twist=.087*sin(.77*t+depth*.61)+.24*t+.004*depth;
+    twist+=(.42+.26*sin(t*1.15))*exp2(-11.*r)+.064*sin(t*1.45+depth);
+    float2 path=p+float2(sin(.7*t+depth*.61),cos(1.2*t+.83*depth))*.026*smoothstep(.0,.19,r);
+    float2 vapour=mist(n,p*4.2+float2(.096*t,-.2*t));
+    path+=vapour*(.016+.029*exp2(-r*8.));
+    float2 axis=rot(path,twist)*rsqrt(.00067+dot(path,path));
+    float2 current=gas(n,axis*1.96+float2(.173*flow,.278*flow)+float2(27.,48.));
+    float2 swell=mist(n,axis*3.9+.42*current+float2(.27*flow,-.24*flow));
+    float2 fog=mist(n,axis*6.8+float2(.47*flow,.54*flow)+.42*swell);
+    float2 inner=gas(n,axis*2.36+float2(.12*flow,-.059*flow));
+    float2 colorFlow=gas(n,axis*1.18+float2(.25*flow,.11*flow));
+    float dispersion=u.mode==1u?1.32:(u.mode==2u?.64:1.);
+    float turbulence=.21*current.x+.152*swell.y+.059*fog.y+.076*vapour.x;
+    float2 d=rot(axis,turbulence*dispersion);
+    float spine=d.x+.39*sin(.5*t+.17*depth)+.15*inner.y;
+    float other=d.y+.43*d.x+.43*sin(.61*t+2.);
+    float width=5.47*dispersion/(.72+.28*u.density);
+    float beam=exp2(-width*spine*spine)*saturate(.59+.89*current.y+.37*swell.x);
+    beam+=.56*exp2(-3.4*width*(spine+.22)*(spine+.22))*saturate(.39+.62*inner.y+.36*current.x);
+    beam+=.82*exp2(-2.9*width*other*other)*saturate(.43+.97*inner.x+.24*fog.x);
+    float edges=saturate(.44+.67*inner.y+.42*current.y+.25*swell.y+.128*fog.x);
+    float2 roll=mist(n,axis*2.12+float2(flow*.67,.91*t)+.65*current);
+    float cloud=saturate(.42+.71*roll.y+.32*colorFlow.y+.19*vapour.y);
+    float energy=(beam+.26*edges*edges+.23*cloud*cloud)*(.69+.26*colorFlow.x+.39*roll.y)*(.81+.19*u.density);
+    float core=exp2(-length(p)*10.);
+    float scatter=saturate(.49+.56*current.x+.32*colorFlow.y+.23*swell.x+.084*fog.x);
+    float3 c=mix(float3(.046,.001,.105),float3(.237,.056,.745),scatter);
+    c+=float3(.027,.037,.09)*edges;
+    float intensity=energy*u.glow;
+    c+=float3(.044,.64,.436)*smoothstep(.07,.566,intensity);
+    c+=float3(.63,.312,.143)*smoothstep(.295,.86,intensity);
+    c+=float3(.154,.306,.374)*core*(.52+swell.x*.69+fog.y*.84+roll.y*.85)*u.glow;
+    float knot=length(p+.028*vapour+.013*roll);
+    float heart=exp2(-knot*(24.+4.*sin(2.*t)))+.58*exp2(-r*54.);
+    c+=float3(.058,.052,.134)*fog.y*cloud+float3(.032,.025,.066)*vapour.y;
+    c+=float3(.613,.74,.81)*heart*(.87+.24*inner.x)*u.glow;
+    c+=gas(n,p*u.resolution.y).x*.012;
+    return max(float3(0.),c);
+}
+
+fragment half4 skyFragment(float4 pos [[position]], constant FlightUniforms &u [[buffer(0)]],
+                           texture2d<float> noise [[texture(1)]]) {
+    float t=u.time+64.*u.epoch;
+    float size=min(u.resolution.x,u.resolution.y);
+    float2 p=(pos.xy-.5*u.resolution)/size;
+    float3 c;
+    if(t<4.58) {
+        c=galaxy(p,t,size,noise,u);
+        float surge=smoothstep(3.26,4.57,t);
+        c+=float3(.33,.54,.71)*surge*(.58+.78*exp2(-dot(p,p)*7.));
+        float2 radial=p*rsqrt(.005+dot(p,p));
+        float2 cloud=mist(noise,radial*4.85+float2(t*.78,-t*.48));
+        float3 spill=float3(.26,.49,.92)*smoothstep(1.82,4.26,t);
+        c+=spill*saturate(.29+.33*cloud.x+.19*cloud.y)*u.glow;
+        c+=float3(.174,.253,.44)*exp2(-abs(p.y+.169)*120.-abs(p.x+.23)*4.)*
+           smoothstep(2.32,3.02,t)*u.glow;
+    } else {
+        c=corridor(p,t,noise,u);
+    }
+    float wash=smoothstep(4.02,4.56,t)*(1.-smoothstep(4.60,5.17,t));
+    c=mix(c,float3(.896,.944,.986),wash);
+    return half4(half3(finishColor(c,u)),1.);
 }
 
 uint bits(uint x) {
-    x ^= x >> 16; x *= 0x7feb352du;
-    x ^= x >> 15; x *= 0x846ca68bu;
-    return x ^ (x >> 16);
+    x^=x>>16; x*=0x7feb352du;
+    x^=x>>15; x*=0x846ca68bu;
+    return x^(x>>16);
 }
-float rnd(uint x) { return float(bits(x)>>8) / 16777216.; }
+float random01(uint x) { return float(bits(x)>>8)/16777216.; }
 
-struct Light {
+struct Starlight {
     float4 position [[position]];
     float2 uv;
     float2 scale [[flat]];
-    float strength [[flat]];
-    float variation [[flat]];
+    float3 light [[flat]];
 };
 
-// Each particle flies on its own ray from infinity. Vary its distance and
-// exposure independently. Reseed offscreen to avoid repeating spokes.
-vertex Light starVertex(uint v [[vertex_id]], uint i [[instance_id]],
-                        constant FlightUniforms &u [[buffer(0)]]) {
-    uint id=bits(i+294117u);
-    float t=u.time+u.epoch*64.f;
+vertex Starlight starVertex(uint v [[vertex_id]],uint i [[instance_id]],
+                             constant FlightUniforms &u [[buffer(0)]]) {
+    float t=u.time+u.epoch*64.;
+    Starlight out={};
+    out.position=float4(2.,2.,0.,1.);
+    if (t>=4.56) return out;
+    uint id=bits(i+494707u);
+    if(random01(id+2u)>.811*u.density) return out;
     float size=min(u.resolution.x,u.resolution.y);
-    float phase=t*mix(.75,.99,rnd(id+2u))+rnd(id);
-    uint seed=bits(id+uint(phase)*112619u);
-    float age=fract(phase);
-    float a=6.2831853*rnd(seed+1u);
-    float2 dir=float2(cos(a),sin(a));
-    float2 perp=float2(-dir.y,dir.x);
-    float x=rnd(seed+4u);
-    float base=rnd(seed+6u);
-
-    // A bank of short sparks resolves into long exposures after the throat.
-    float r=.043*exp(2.11*age+1.36*age*age+.497*smoothstep(.361,.583,age));
-    float scatter=rnd(seed+12u);
-    // Short, soft points in the focal plane fill the gap before a long exposure.
-    float spark=1.-smoothstep(.116,.31,r);
-    float focus=.65+scatter*.35;
-    float lum=(.53+.47*base)*smoothstep(.04,.094,r)*(.558+.475*smoothstep(.13,.28,r))*(1.-smoothstep(.91,1.,age));
-    lum*=1.+spark*.16;
-    float width=(.00115+.00512*r)*(.445+.792*base)*size;
-    float exposure=u.mode==1u?.44:(u.mode==2u?1.50:1.);
-    float dist=r*size*mix(.265,.543,x)*exposure*(1.-spark*(.3+.464*scatter));
-    float reach=max(3.,width*5.6);
-    float keep=u.density*.195;
-    lum*=mix(1.,focus,spark);
-
+    float accel=max(0.,t-.57);
+    float displacement=.004*t+.008*accel*accel+.00142*powr(accel,5.);
+    float cycle=random01(id+3u)+displacement*mix(.66,1.22,random01(id+4u));
+    uint key=bits(id+uint(cycle)*17629u);
+    float age=fract(cycle);
+    float angle=6.2831853*random01(key+5u);
+    float2 axis=float2(cos(angle),sin(angle));
+    float2 normal=float2(-axis.y,axis.x);
+    float r=.006+.847*powr(age,.78)+.41*powr(age,8.);
+    float x=random01(key+6u);
+    float depth=smoothstep(0.,.79,r);
+    float bright=powr(random01(key+7u),3.6);
+    float charge=smoothstep(.69,2.62,t);
+    float energy=smoothstep(1.64,4.56,t);
+    float stretch=(.017*charge+.44*powr(energy,2.24))*(.24+1.37*x);
+    stretch*=.81+.55*random01(key+10u);
+    float exposure=u.mode==1u?.58:(u.mode==2u?1.34:1.);
+    float lengthPx=max(.01,size*r*stretch*exposure);
+    float width=size*(.00046+.00147*bright)*(.74+.36*depth)*(1.+.97*charge+1.16*energy);
+    float pad=max(2.5,width*4.6);
     float2 corner=float2(float(v&1u),float(v>>1u)*2.-1.);
-    float along=mix(-reach,dist+reach,corner.x);
-    float offset=(rnd(seed+17u)-.5)*size*.0069;
-    float2 pixel=u.resolution*.5+perp*offset+dir*(r*size-dist+along)+perp*corner.y*reach;
-    Light o;
-    o.position=float4((pixel/u.resolution*2.-1.)*float2(1.,-1.),0.,1.);
-    o.uv=float2(along,corner.y*reach);
-    o.scale=float2(dist,width);
-    o.strength=lum;
-    o.variation=base;
-    if (rnd(id+5u) > keep || lum<.003) o.position=float4(2.,2.,0.,1.);
-    return o;
+    float2 uv=float2(mix(-pad,lengthPx+pad,corner.x),corner.y*pad);
+    float2 pt=u.resolution*.5+(r*size+uv.x-.45*lengthPx)*axis+normal*uv.y;
+    float band=dot(axis*r,float2(.77,-.636))+.46;
+    float cloud=exp2(-13.*band*band);
+    float fade=smoothstep(.0,.045,age)*(1.-smoothstep(.954,1.,age));
+    float power=(.21+1.03*bright+.47*charge+.54*energy)*fade*(.73+.8*cloud);
+    float3 color=mix(float3(1.,.89,.856),float3(.549,.767,1.22),charge);
+    out.light=power*color*(1.-smoothstep(4.0,4.54,t));
+    out.position=float4((pt/u.resolution*2.-1.)*float2(1.,-1.),0.,1.);
+    out.uv=uv;
+    out.scale=float2(lengthPx,width);
+    return out;
 }
 
-fragment half4 starFragment(Light in [[stage_in]], constant FlightUniforms &u [[buffer(0)]]) {
-    float l=in.scale.x;
-    float x=saturate(in.uv.x/l);
-    float d=length(float2(in.uv.x-l*x,in.uv.y));
-
-    float width=in.scale.y*mix(.28,1.,sqrt(x));
-    float blur=sqrt(.19+width*width);
-    float v=d/blur;
-    float halo=d/max(.68,in.scale.y);
-    float line=exp2(-1.27*v*v)*width/blur;
-    float haze=exp2(-.102*halo*halo)*(.78+.22*x)*u.glow;
-    float3 c=float3(.022,.068,.143)*haze;
-    c+=float3(.568,.854,1.046)*line*1.17;
-    c*=in.strength*(.54+.46*smoothstep(.0,.28,x));
-    // Break up the brightest lines with a faint, moving caustic.
-    float f=in.uv.x/max(in.scale.y,1.);
-    float bead=sin(.73*f+in.variation*42.)*sin(f*1.32+2.81*in.variation);
-    c*=.98+.052*bead+.02*sin(f*2.18);
-    c+=float3(.009,.012,.024)*haze*bead*in.strength;
-    return half4(half3(finishColor(c,u)),0.);
+fragment half4 starFragment(Starlight in [[stage_in]],constant FlightUniforms &u [[buffer(0)]]) {
+    float x=saturate(in.uv.x/in.scale.x);
+    float dist=length(in.uv-float2(in.scale.x*x,0.));
+    float blur=sqrt(.19+in.scale.y*in.scale.y);
+    float d=dist/blur;
+    float core=exp2(-1.27*d*d)*in.scale.y/blur;
+    float3 scatter=float3(.129,.20,.356)*exp2(-.17*d*d)*u.glow;
+    return half4(half3(finishColor(in.light*(core*1.35+scatter),u)),0.);
 }

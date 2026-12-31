@@ -3,7 +3,7 @@ import MetalKit
 
 enum Control: String, CaseIterable, Identifiable {
     case preset = "Flight preset", mode = "Exposure", color = "Color", speed = "Speed", density = "Trail density"
-    case glow = "Bloom", brightness = "Brightness", timer = "Sleep timer"
+    case glow = "Bloom", brightness = "Brightness", timer = "Sleep timer", replay = "Replay jump"
     var id: Self { self }
     var icon: String {
         switch self {
@@ -15,6 +15,7 @@ enum Control: String, CaseIterable, Identifiable {
         case .glow: return "sun.haze"
         case .brightness: return "sun.max"
         case .timer: return "moon"
+        case .replay: return "arrow.counterclockwise"
         }
     }
 }
@@ -53,6 +54,7 @@ struct Look: Codable, Equatable {
         case .glow: glow = min(160, max(40, glow + step * 10))
         case .brightness: brightness = min(100, max(35, brightness + step * 5))
         case .timer: break
+        case .replay: break
         }
     }
 }
@@ -98,10 +100,15 @@ struct Look: Codable, Equatable {
 
     func launch() {
         guard !preferences.bool(forKey: "hasFlown") else { return }
-        hint = true
-        Task {
+        Task { [weak self] in
+            // Leave the five-second entry sequence unobstructed on first launch.
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, let self,
+                  !self.preferences.bool(forKey: "hasFlown"),
+                  self.inForeground, !self.showing, !self.paused, !self.asleep else { return }
+            self.hint = true
             try? await Task.sleep(for: .seconds(7))
-            hint = false
+            if !Task.isCancelled { self.hint = false }
         }
     }
 
@@ -115,7 +122,26 @@ struct Look: Codable, Equatable {
         case .glow: return "\(look.glow)%"
         case .brightness: return "\(look.brightness)%"
         case .timer: return minutes == 0 ? "Off" : "\(minutes) min"
+        case .replay: return "Select"
         }
+    }
+
+    func activate(_ item: Control) {
+        if item == .replay {
+            replay()
+        } else {
+            adjust(item, by: 1)
+        }
+    }
+
+    func replay() {
+        hint = false
+        preferences.set(true, forKey: "hasFlown")
+        showing = false
+        asleep = false
+        paused = false
+        renderer?.replay()
+        syncPlayback()
     }
 
     func adjust(_ control: Control, by step: Int) {
