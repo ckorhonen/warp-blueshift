@@ -1,6 +1,6 @@
 # Blueshift
 
-Start in a field of stars. Blue streaks stretch across the sky, then a brief white flash opens into a rolling tunnel of blue and violet cloud.
+Jump from a field of stars into a deep indigo tunnel. Bright sheets of light rush past at different depths after a single white flash.
 
 ![Blueshift rendered in Metal](Docs/preview.jpg)
 
