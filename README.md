@@ -1,16 +1,14 @@
 # Blueshift
 
-Jump from a field of stars into a swirling blue tunnel. Bright folds of cloud rush past as you fly toward a steady white opening.
+Stars stretch around a dark opening. A bright pulse at its center pulls you into a fast, swirling blue tunnel.
 
-**[Download Blueshift for macOS](https://github.com/ckorhonen/warp-blueshift/releases/latest/download/blueshift-macOS.zip)** · [Watch 1.0 (MP4)](https://github.com/ckorhonen/warp-blueshift/releases/latest/download/blueshift-1080p60.mp4) · [Disk image and checksums](https://github.com/ckorhonen/warp-blueshift/releases/latest)
+**[Watch the 15-second preview (MP4)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.7/blueshift-1080p60.mp4)** · [Download for Mac](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.7/blueshift-macOS.zip) · [1.1 Preview 7 and checksums](https://github.com/ckorhonen/warp-blueshift/releases/tag/mac-v1.1.0-rc.7)
 
-**[Watch 1.1 (MP4)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.6/blueshift-1080p60.mp4)** · [Download the 1.1 preview](https://github.com/ckorhonen/warp-blueshift/releases/tag/mac-v1.1.0-rc.6) · The image below shows this version.
-
-[![Blueshift rendered in Metal. Watch the 15-second preview.](Docs/preview.jpg)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.6/blueshift-1080p60.mp4)
+[![A curling blue tunnel with a bright white opening. Watch Blueshift in motion.](Docs/preview.jpg)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.7/blueshift-1080p60.mp4)
 
 [Build checks](Docs/Verification.md) · [Apple TV controls](#apple-tv) · [Mac viewer](#mac-viewer)
 
-The entry plays once, lasting about five seconds at normal speed. It includes one bright flash. The tunnel then runs continuously.
+The 4.5-second jump plays once at normal speed. Bright streaks fill the screen before a brief pulse at the center. The tunnel then runs continuously.
 
 ## Install on Mac
 
@@ -77,24 +75,24 @@ Run `./Tools/CheckViewer.sh` on a Mac with Metal. It builds the Swift renderer, 
 </td>
 <td align="center" valign="top" width="33%">
 <a href="https://github.com/ckorhonen/warp-farpoint">
-<img src="Docs/Flights/farpoint.jpg" width="240" alt="Farpoint preview — A distant sun through blue and copper clouds">
+<img src="Docs/Flights/farpoint.jpg" width="240" alt="Farpoint preview — A distant sun beyond blue and copper clouds">
 <br><strong>Farpoint</strong></a>
 </td>
 <td align="center" valign="top" width="33%">
 <a href="https://github.com/ckorhonen/warp-crimson-drift">
-<img src="Docs/Flights/crimson-drift.jpg" width="240" alt="Crimson Drift preview — Scarlet clouds with dark pockets and distant lightning">
+<img src="Docs/Flights/crimson-drift.jpg" width="240" alt="Crimson Drift preview — Scarlet storm clouds and dark folds of vapor">
 <br><strong>Crimson Drift</strong></a>
 </td>
 </tr>
 <tr>
 <td align="center" valign="top" width="33%">
 <a href="https://github.com/ckorhonen/warp-emberfall">
-<img src="Docs/Flights/emberfall.jpg" width="240" alt="Emberfall preview — A rolling storm of glowing fragments and hot cinders">
+<img src="Docs/Flights/emberfall.jpg" width="240" alt="Emberfall preview — Glowing fragments and cinders in a dark sky">
 <br><strong>Emberfall</strong></a>
 </td>
 <td align="center" valign="top" width="33%">
 <a href="https://github.com/ckorhonen/warp-slipstream">
-<img src="Docs/Flights/slipstream.jpg" width="240" alt="Slipstream preview — Blue shafts of light bending through a turning current">
+<img src="Docs/Flights/slipstream.jpg" width="240" alt="Slipstream preview — Stars banking through a deep blue channel of light">
 <br><strong>Slipstream</strong></a>
 </td>
 <td align="center" valign="top" width="33%">
