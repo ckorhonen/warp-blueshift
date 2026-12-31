@@ -52,42 +52,12 @@ float2 centre(float t) {
     return float2(.012*sin(.88*t)+.007*cos(1.23*t),.011*sin(1.14*t+.4));
 }
 
-// Sub-pixel suns in the back of the galaxy. The projected points nearest
-// the viewer are drawn independently as streaks in the instanced pass.
 float faintStars(texture2d<float> n, float2 p, float cells, float pixels) {
     float2 cell=p*cells;
     float2 v=n.sample(tiled,(floor(cell)+.5)/256.).xy;
     float2 d=(fract(cell)-.12-.76*v)*max(740.,pixels)/cells;
     float power=fract(v.x*37.67+v.y*81.32);
     return exp2(-dot(d,d)/(.24+.66*power))*(.04+.67*powr(power,4.));
-}
-
-float3 galaxy(float2 p, float t, float pixels, texture2d<float> n,
-              constant FlightUniforms &u) {
-    float accelerate=smoothstep(1.55,2.6,t);
-    float charge=smoothstep(.88,2.19,t);
-    float2 shift=p/(1.+.012*t+.13*accelerate);
-    float2 pattern=rot(shift,.694);
-    float2 clouds=mist(n,pattern*4.22+4.49);
-    float2 details=mist(n,pattern*17.27+clouds*.86);
-    float band=pattern.x+.46+.19*clouds.y+.061*details.x;
-    float belt=exp2(-12.*band*band);
-    float pink=saturate(.37+clouds.x+.68*details.y);
-    float nebula=belt*pink;
-    float3 c=float3(.027,.016,.058)+float3(.027,.006,.011)*clouds.x;
-    c+=float3(.152,.067,.049)*nebula;
-    c+=float3(.034,.026,.103)*exp2(-3.*dot(p,p));
-    float2 beacon=float2(-.369,-.203)*(1.+.008*t+.25*accelerate);
-    float r=length(p-beacon);
-    float light=.34*exp2(-11.*r)+.58*exp2(-66.*r)+1.3*exp2(-198.*r);
-    light+=.09*exp2(-abs(p.y-beacon.y)*363.-abs(p.x-beacon.x)*19.);
-    float lens=exp2(-length((p+.78*beacon)*float2(.78,1.3))*17.);
-    float3 bright=mix(float3(.73,.826,1.),float3(.134,.504,1.61),charge);
-    c+=bright*(light+.16*lens)*u.glow;
-    float grain=faintStars(n,shift,86.,pixels)+.62*faintStars(n,shift+.7,133.,pixels);
-    float3 star=mix(float3(1.09,.978,.92),float3(.34,.61,1.45),charge);
-    c+=grain*(.46+2.23*nebula)*star*(1.-smoothstep(.7,2.3,t))*u.density;
-    return c*(1.-smoothstep(.92,2.42,t));
 }
 
 // Tile the two-channel noise in depth. Projecting the unit circumference
@@ -189,18 +159,25 @@ fragment half4 skyFragment(float4 pos [[position]], constant FlightUniforms &u [
     float2 p=(pos.xy-.5*u.resolution)/size;
     float3 c;
     if(t<4.5) {
-        c=galaxy(p,t,size,noise,u);
+        // Distant stars stay dim and give way to the nearer trails.
+        float2 distant=p/(1.+.003*t+.053*smoothstep(1.21,2.52,t));
+        float dust=faintStars(noise,distant,56.,size);
+        c=float3(.002,.003,.006)
+         +float3(.255,.27,.301)*dust*u.density*(1.-smoothstep(1.14,2.42,t));
         // The stars leave a dark central opening. A brief, local bloom
         // grows from that opening as the inner wall comes into view.
         float r=length(p);
-        float ignition=smoothstep(4.17,4.318,t);
-        float bloom=ignition*(1.-smoothstep(4.34,4.61,t));
+        float ignition=smoothstep(4.01,4.24,t);
+        float bloom=ignition*(1.-smoothstep(4.32,4.52,t));
         float core=1.-smoothstep(.012,.058+.087*ignition,r);
-        c+=bloom*(float3(.04,.169,.463)+float3(.17,.42,.77)*exp2(-5.7*r));
+        c+=bloom*(float3(.025,.137,.482)+float3(.17,.42,.77)*exp2(-5.7*r));
         c+=float3(1.32,1.39,1.57)*core*ignition;
         c+=float3(.44,.681,1.)*exp2(-r*8.7)*bloom*u.glow;
-        if(t>4.32) {
-            float reveal=smoothstep(4.32,4.50,t);
+        if(t>4.14) {
+            // Open the center first. The remaining trails leave the
+            // edges while the inner clouds already carry forward motion.
+            float edge=smoothstep(.06,.68,r);
+            float reveal=smoothstep(4.14+.085*edge,4.36+.14*edge,t);
             c=mix(c,corridor(p,t,noise,u),reveal);
         }
     } else {
@@ -232,38 +209,43 @@ vertex Starlight starVertex(uint v [[vertex_id]],uint i [[instance_id]],
     uint id=bits(i+494707u);
     if(random01(id+2u)>.811*u.density) return out;
     float size=min(u.resolution.x,u.resolution.y);
-    float accel=max(0.,t-1.63);
-    float displacement=.005*t+.058*accel*accel+.0062*powr(accel,4.);
+    float accel=max(0.,t-1.32);
+    // Integrate slow coasting and thrust so existing stars accelerate
+    // along their bearings before the next stars arrive.
+    float displacement=.0026*t+.022*accel*accel+.0067*powr(accel,4.);
     float cycle=random01(id+3u)+displacement*mix(.66,1.22,random01(id+4u));
     uint key=bits(id+uint(cycle)*17629u);
     float age=fract(cycle);
     float angle=6.2831853*random01(key+5u);
     float2 axis=float2(cos(angle),sin(angle));
     float2 normal=float2(-axis.y,axis.x);
-    float r=.009+1.205*powr(age,.715)+.41*powr(age,8.);
+    float r=.006+1.205*powr(age,.679)+.41*powr(age,8.);
     r+=.054*smoothstep(2.46,3.92,t)*(1.-smoothstep(.08,.4,r));
     float x=random01(key+6u);
     float depth=smoothstep(0.,.79,r);
     float bright=powr(random01(key+7u),3.6);
-    float charge=smoothstep(1.08,2.24,t);
-    float energy=smoothstep(2.08,2.87,t);
-    float momentum=smoothstep(2.9,4.25,t);
-    float stretch=(.026*charge+.71*energy+.14*momentum)*(.39+.78*x);
+    // Foreground stars start to draw out slightly sooner. Anchor most
+    // of the growing streak ahead of the point where the star began.
+    float onset=t+.19*(depth-.5)+.10*(x-.5);
+    float charge=smoothstep(1.14,2.54,onset);
+    float energy=smoothstep(2.15,3.62,onset);
+    float momentum=smoothstep(3.16,4.13,onset);
+    float stretch=(.026*charge+.59*energy+.40*momentum)*(.39+.78*x);
     stretch*=.89+.23*random01(key+10u);
     float exposure=u.mode==1u?.58:(u.mode==2u?1.34:1.);
-    float retreat=smoothstep(4.18,4.48,t);
-    float lengthPx=max(.01,size*r*min(stretch*exposure,1.32)*(1.-.72*retreat));
-    float width=size*(.00054+.00135*bright)*(.83+.29*depth)*(1.+.64*charge+.78*energy+.44*momentum);
+    float retreat=smoothstep(4.04,4.43,t);
+    float lengthPx=max(.01,size*r*min(stretch*exposure,1.32)*(1.-.53*retreat));
+    float width=size*(.00049+.00123*bright)*(.85+.29*depth)*(1.+.53*charge+.89*energy+.74*momentum);
     width*=mix(1.,.418+.47*r,energy);
     float pad=max(2.5,width*4.6);
     float2 corner=float2(float(v&1u),float(v>>1u)*2.-1.);
     float2 uv=float2(mix(-pad,lengthPx+pad,corner.x),corner.y*pad);
-    float2 pt=u.resolution*.5+(r*size+uv.x-.61*lengthPx)*axis+normal*uv.y;
-    float band=dot(axis*r,float2(.77,-.636))+.46;
-    float cloud=exp2(-13.*band*band);
+    float anchor=.11+.22*energy+.18*momentum;
+    float2 pt=u.resolution*.5+(r*size+uv.x-anchor*lengthPx)*axis+normal*uv.y;
     float fade=smoothstep(.0,.013,age)*(1.-smoothstep(.954,1.,age));
-    float power=(.35+1.07*bright+.24*charge+.13*energy)*fade*mix(.82+.85*cloud,1.,charge);
-    float3 color=mix(float3(1.,.89,.856),float3(.516,.646,1.06),charge);
+    float power=(.298+.91*bright+.25*charge+.19*energy)*fade;
+    float3 white=mix(float3(1.,.98,.936),float3(.876,.942,1.),random01(key+9u));
+    float3 color=mix(white,float3(.584,.73,1.06),charge);
     out.light=power*color*(1.-retreat);
     out.position=float4((pt/u.resolution*2.-1.)*float2(1.,-1.),0.,1.);
     out.uv=uv;
@@ -274,9 +256,14 @@ vertex Starlight starVertex(uint v [[vertex_id]],uint i [[instance_id]],
 fragment half4 starFragment(Starlight in [[stage_in]],constant FlightUniforms &u [[buffer(0)]]) {
     float x=saturate(in.uv.x/in.scale.x);
     float dist=length(in.uv-float2(in.scale.x*x,0.));
-    float blur=sqrt(.19+in.scale.y*in.scale.y);
+    // Keep short stars round, then taper the trailing edge as it grows.
+    float streak=smoothstep(2.,24.,in.scale.x);
+    float radius=in.scale.y*mix(1.,.69+.31*x,streak);
+    float blur=sqrt(.19+radius*radius);
     float d=dist/blur;
-    float core=exp2(-1.27*d*d)*in.scale.y/blur;
-    float3 scatter=float3(.066,.094,.203)*exp2(-.17*d*d)*u.glow;
+    float core=exp2(-1.27*d*d)*radius/blur;
+    core*=mix(1.,.59+.62*smoothstep(0.,.85,x),streak);
+    float3 halo=mix(float3(.078,.085,.103),float3(.066,.094,.203),streak);
+    float3 scatter=halo*exp2(-.17*d*d)*u.glow;
     return half4(half3(finishColor(in.light*(core*1.35+scatter),u)),0.);
 }

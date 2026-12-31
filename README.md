@@ -1,10 +1,10 @@
 # Blueshift
 
-Stars stretch around a dark opening. A bright pulse at its center pulls you into a fast, swirling blue tunnel.
+A quiet field of stars stretches into blue-white trails. A pulse of light opens into a swirling blue tunnel.
 
-**[Watch the 15-second preview (MP4)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.7/blueshift-1080p60.mp4)** · [Download for Mac](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.7/blueshift-macOS.zip) · [1.1 Preview 7 and checksums](https://github.com/ckorhonen/warp-blueshift/releases/tag/mac-v1.1.0-rc.7)
+**[Watch the 15-second preview (MP4)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.8/blueshift-1080p60.mp4)** · [Download for Mac](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.8/blueshift-macOS.zip) · [1.1 Preview 8 and checksums](https://github.com/ckorhonen/warp-blueshift/releases/tag/mac-v1.1.0-rc.8)
 
-[![A curling blue tunnel with a bright white opening. Watch Blueshift in motion.](Docs/preview.jpg)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.7/blueshift-1080p60.mp4)
+[![A curling blue tunnel with a bright white opening. Watch Blueshift in motion.](Docs/preview.jpg)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.8/blueshift-1080p60.mp4)
 
 [Build checks](Docs/Verification.md) · [Apple TV controls](#apple-tv) · [Mac viewer](#mac-viewer)
 
