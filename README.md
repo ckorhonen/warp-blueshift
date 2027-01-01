@@ -2,9 +2,9 @@
 
 A quiet field of stars stretches into blue-white trails. A pulse of light opens into a swirling blue tunnel.
 
-**[Watch the 15-second preview (MP4)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.8/blueshift-1080p60.mp4)** · [Download for Mac](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.8/blueshift-macOS.zip) · [1.1 Preview 8 and checksums](https://github.com/ckorhonen/warp-blueshift/releases/tag/mac-v1.1.0-rc.8)
+**[Download for Mac](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.2.0/blueshift-macOS.zip)** · [Cinematic · 24 fps](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.2.0/blueshift-1080p24.mp4) · [Smooth · 60 fps](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.2.0/blueshift-1080p60.mp4) · [Checksums](https://github.com/ckorhonen/warp-blueshift/releases/tag/mac-v1.2.0)
 
-[![A curling blue tunnel with a bright white opening. Watch Blueshift in motion.](Docs/preview.jpg)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.1.0-rc.8/blueshift-1080p60.mp4)
+[![A curling blue tunnel with a bright white opening. Watch Blueshift in motion.](Docs/preview.jpg)](https://github.com/ckorhonen/warp-blueshift/releases/download/mac-v1.2.0/blueshift-1080p60.mp4)
 
 [Build checks](Docs/Verification.md) · [Apple TV controls](#apple-tv) · [Mac viewer](#mac-viewer)
 
@@ -13,6 +13,8 @@ The 4.5-second jump plays once at normal speed. Bright streaks fill the screen b
 ## Install on Mac
 
 Unzip **blueshift-macOS.zip** and double-click **Blueshift.saver**. Choose **Install for this user** if prompted, then select **Blueshift** in System Settings under Screen Saver. The download is signed and notarized for Apple silicon and Intel Macs with Metal on macOS 13 or later.
+
+Open **Options** and choose **Cinematic (24 fps)** or **Smooth (60 fps)**, then save. Smooth is the default. Both modes cover the same distance in the same time. The small settings preview normally runs at up to 30 fps.
 
 To uninstall, select a different screen saver and remove `Blueshift.saver` from `~/Library/Screen Savers/`.
 
@@ -39,6 +41,7 @@ Open **Blueshift.xcodeproj** and select **Blueshift** on a tvOS 17 or later simu
 | Trail density | 35–160% |
 | Bloom | 40–160% |
 | Brightness | 35–100% |
+| Frame rate | Smooth 60 fps (default) or Cinematic 24 fps |
 | Sleep timer | Off, 15, 30, 60 or 90 minutes |
 | Replay jump | Press Select to close the panel and restart the entry with your current settings |
 
